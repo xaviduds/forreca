@@ -1,0 +1,1 @@
+ALTER TABLE joana_unlocks ADD COLUMN expires_at_ms INTEGER NOT NULL DEFAULT 0;

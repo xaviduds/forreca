@@ -1,0 +1,20 @@
+FORRECA — RPG CHARACTER ASSETS
+
+Created by Kay Lousberg / KayKit (https://kaylousberg.com/).
+All seven characters are CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Knight, Mage, Rogue, Rogue_Hooded, Barbarian:
+KayKit Adventurers 1.0, official repository and pinned revision:
+https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47
+See LICENSE-KayKit-Adventurers.txt.
+
+Skeleton_Mage, Skeleton_Warrior:
+KayKit Skeletons 1.0, official repository and pinned revision:
+https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/tree/15b62b9bad122f72926c10fb14d622c73819fa54
+See LICENSE-KayKit-Skeletons.txt.
+
+Forreca removes unused action clips and hand weapons, preserving character
+geometry, weighted skins, joints and atlas textures. Independent cloned rigs
+receive seated/card-holding IK and game reactions at runtime.
+Source and processed hashes: manifest.json. Full notes: ASSET_CREDITS.md.
