@@ -1,28 +1,46 @@
-# RPG character credits
+# Character and room assets
 
-The Forreca cast uses seven locally bundled, rigged fantasy characters by **Kay Lousberg** ([KayKit](https://kaylousberg.com/)), all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Original license notices accompany the game in `public/models/LICENSE-KayKit-Adventurers.txt` and `public/models/LICENSE-KayKit-Skeletons.txt`.
+The game bundles eleven rigged GLBs in `public/cast`. Each match deals a different class to each opponent. Joana has her own character model. The first-person seat contains the player’s cards.
 
-## Official sources
+## Human characters
 
-- **Knight, Mage, Rogue, Rogue_Hooded, Barbarian**: [KayKit Adventurers 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47), commit `672074b73ba276876a19e8816ecdc5241817ab47`. [Upstream CC0 license](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/blob/672074b73ba276876a19e8816ecdc5241817ab47/LICENSE.txt).
-- **Skeleton_Mage, Skeleton_Warrior**: [KayKit Skeletons 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/tree/15b62b9bad122f72926c10fb14d622c73819fa54), commit `15b62b9bad122f72926c10fb14d622c73819fa54`. [Upstream CC0 license](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/blob/15b62b9bad122f72926c10fb14d622c73819fa54/LICENSE.txt).
+The faces, bodies, original garments, skin weights and photographic maps come from Microsoft Rocketbox. Forreca fits the costumes to the individual bodies, smooths the silhouettes, and exports each character in meters with embedded material maps. The avatars use the MIT license. The source model identifiers and redistribution notices are distributed with the game. [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) · [Cast credits](./public/cast/CREDITS.txt) · [License](./public/cast/LICENSE-Rocketbox.txt)
 
-Downloaded on 2026-11-27. Source URLs, original/processed sizes and SHA-256 hashes are recorded in `public/models/manifest.json`.
+Joana uses Female_Adult_04 with an aged facial texture, dark honey-blond hair, and a red knit cardigan. The embroidered chest mark uses Internacional’s white SCI monogram. [Club monogram](https://internacional.com.br/img/sci-simbolo-branco.svg)
 
-## Preparation and runtime changes
+<details>
+<summary>Joana’s facial texture · ImageGen edit prompt</summary>
 
-Prepared with **glTF-Transform 4.5.1**: unused action clips, animation channels/samplers and orphan keyframe accessors were removed; hand-held weapon/accessory meshes were removed so characters can hold cards. Character geometry, weighted skins, joint hierarchy and original atlas textures remain. No geometry quantization or lossy texture conversion was applied.
+Edit the supplied 1024×1024 UV diffuse texture atlas in place. Joana is a 75-year-old white Brazilian grandmother with warm fair skin, natural forehead lines, crow's feet, soft jowls, smile lines and muted burnt-gold blond hair with darker honey roots. No glasses. Preserve the precise UV silhouette, coordinates of the lips, empty eye sockets, ears, hair, teeth, eyeball and bun islands, and the black background. Keep mouth closed and neutral, flat photographic albedo, no scene, labels or lighting changes.
 
-Original seven files total **27,700,644 bytes**; prepared files total **1,894,440 bytes**. Each source loads once, with shared geometry/textures and independent cloned skeletons. Forreca adds room-sized head/hand proportions, seated leg IK, card-holding arm IK, idle poses and official game-result reactions. A seeded mixed roster uses the canonical player index: characters are consistent between observers and vary between matches. The secret Joana seat uses the mage class.
+</details>
 
-| Bundled file | Bytes | SHA-256 |
-| --- | ---: | --- |
-| Knight.glb | 271,376 | `a7927264cf01f25258f076087bed8abeefdf139f6d01530e22bbe9f4a7d6db7a` |
-| Mage.glb | 249,936 | `5d2c47a52a1bf65c9c8bc41cb9be20cd0080b580eac2f7585abd68c980a3a288` |
-| Rogue.glb | 244,020 | `f3b337d5cd7e757a5629e0401d4a60f6953e67f7e74f9ba35e07d921e185a3fd` |
-| Rogue_Hooded.glb | 225,596 | `a3bf71853c237024aa698c215c01e3d005cfd48df74efbbff92f1368db966859` |
-| Barbarian.glb | 266,512 | `0ef8a3590ccb53eb2baaeea40c43df15062f0f9126c3a997de54f6f0103f9d91` |
-| Skeleton_Mage.glb | 267,656 | `afe5d36c7ba5c1489eea84826ac7d744683e606c2c6355d61eb69b58fea03860` |
-| Skeleton_Warrior.glb | 369,344 | `819b64363eabd56a8f97f71ee8e929a5a3ecf2612a682f63539f442dce13aff1` |
+## Skeleton necromancer
 
-No character is fetched from a third-party CDN during play.
+The skeleton uses bones and teeth from **BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan** and **Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0**. Forreca reduces the mesh density, binds the individual bones to a poseable skeleton and adds a hood and mantle. The adapted `necromancer.glb` is available under CC BY-SA 4.0. [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/) · [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) · [Adaptation license](https://creativecommons.org/licenses/by-sa/4.0/)
+
+## Room and materials
+
+The lounge uses Greg Zaal’s **Fireplace** panorama and HDR lighting, released by Poly Haven under CC0. Forreca grades the panorama, projects it onto a grounded enclosure, places a modeled CRT television on its wooden cupboard, and adds modeled furniture that receives shadows. The display panorama and reflection map are packaged in `public/room`. The six cube faces in `public/room/cube` project the same photograph in browsers without WebGL. [Fireplace](https://polyhaven.com/a/fireplace) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+The built-in ImageGen tool generated the surface atlas. Its room swatches are packaged as `walnut.webp`, `saddle.webp`, `felt.webp`, `kilim.webp` and `patina.webp`. The costume swatches are embedded in the GLBs.
+
+The supporter flag above the painting uses the crest of Sport Club Internacional on a woven red and white field. [Club crest](https://internacional.com.br/img/sci.svg)
+
+The sign painter’s headings use Germania One by John Vargas Beltrán. The figures and secondary lettering use Old Standard TT Bold. Both fonts ship locally under the SIL Open Font License 1.1. [Germania One](https://github.com/google/fonts/tree/main/ofl/germaniaone) · [License](./public/room/GermaniaOne-OFL.txt) · [Old Standard TT](https://github.com/google/fonts/tree/main/ofl/oldstandardtt) · [License](./public/room/OldStandard-OFL.txt)
+
+The signs and the CRT’s table broadcast share a walnut panel with a hand-painted foliate border. The built-in ImageGen tool generated the material. [Sign texture](./public/room/tavern-sign.webp)
+
+<details>
+<summary>Walnut sign generation prompt</summary>
+
+A square orthographic material scan for a medieval tavern sign in a realistic 3D game. One exceptionally well-made old dark walnut sign fills the image edge to edge, viewed exactly straight on. The frame rails meet in neat hand-cut mitres. On the thin outer frame and tiny corner spandrels, a sign painter has brushed a restrained medieval botanical foliate pattern in mellow gold ochre, dusty oxblood red and muted olive, with split leaves, small diamond buds, narrow double pinstripes and discreet square-headed iron pins. Keep all ornament within the outermost ten percent. The entire middle eighty percent is entirely blank dark brown waxed hardwood, fine mostly horizontal grain and subdued hand-planed undulations, a quiet surface ready for light painted lettering. Warm, well maintained, time-polished and subtly imperfect. Photographic albedo texture, even diffuse light, very fine brush edges, close rich wood pores. No writing, no letters, no emblems, no graphics in center, no scene outside the board, no cast shadow, no dramatic highlights or artificial distressed scratches.
+
+</details>
+
+<details>
+<summary>Material generation prompt</summary>
+
+Asset type: one square 2048x2048 PBR base-color material atlas for a realistic 3D card game, 4 columns by 4 rows of equal SQUARE texture swatches that meet edge to edge. Orthographic scan of the surfaces, flat diffuse neutral light, no cast shadows or bevel at cell boundaries. All sixteen cells completely filled. Row 1: dark walnut wood long fine horizontal grain; warm pale limewash wall plaster; aged cognac saddle leather tight fine grain; dark forest green billiard cloth with soft felt nap. Row 2: undyed ivory herringbone linen weave; charcoal wool cavalry twill; russet full-grain tooled leather with tiny embossed floral motifs; grey linen shirt fabric fine warp and weft. Row 3: weathered blue-indigo brocade small restrained repeating gold embroidery; realistic close-linked dark iron chainmail interlocking loops; dark dense brown grey wolf fur pelt, flowing straight down; dark burgundy and straw striped handwoven wool poncho in traditional southern Brazilian style with broad horizontal bands. Row 4: antique hammered bronze, neutral brushed steel, indigo patterned Brazilian sports jersey knit subtle diagonal blue panels with no lettering, brown and gold kilim woven geometric rug symmetrical repeated small diamonds. Physically plausible fine texture appearance, neutral even photographic scan lighting, absolutely no text, labels, frames, borders, gaps or diagram elements.
+
+</details>

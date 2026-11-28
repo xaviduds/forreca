@@ -43,93 +43,61 @@ function letterFor(stroke: Point[]): string {
 }
 
 export class Television {
-  private readonly context: CanvasRenderingContext2D;
   private pointer: number | null = null;
   private stroke: Point[] = [];
   private letters = '';
-  private checking = false;
-  private solved = false;
-  private pending = false;
 
-  constructor(private dialog: HTMLDialogElement, private screen: HTMLCanvasElement, private status: HTMLElement, private unlock: () => Promise<void>) {
-    this.context = screen.getContext('2d')!;
+  constructor(private screen: HTMLCanvasElement, private unlock: () => void) {
+    const ctx = screen.getContext('2d')!;
+    const band = (top: number, bottom: number, colors: string[]) => {
+      colors.forEach((color, i) => {
+        const left = Math.round(i * screen.width / colors.length);
+        ctx.fillStyle = color;
+        ctx.fillRect(left, top, Math.round((i + 1) * screen.width / colors.length) - left, bottom - top);
+      });
+    };
+    const split = Math.round(screen.height * 2 / 3), foot = Math.round(screen.height * .75);
+    band(0, split, ['#bfbfbf', '#bfbf00', '#00bfbf', '#00bf00', '#bf00bf', '#bf0000', '#0000bf']);
+    band(split, foot, ['#0000bf', '#131313', '#bf00bf', '#131313', '#00bfbf', '#131313', '#bfbfbf']);
+    band(foot, screen.height, ['#002140', '#fff', '#31096a', '#131313', '#080808', '#141414', '#1d1d1d']);
+
     screen.addEventListener('pointerdown', event => {
-      if (this.solved || this.pointer !== null) return;
+      if (this.pointer !== null || event.button !== 0) return;
       this.pointer = event.pointerId;
+      screen.focus({ preventScroll: true });
       screen.setPointerCapture(event.pointerId);
       this.stroke = [this.getPoint(event)];
-      this.draw();
     });
     screen.addEventListener('pointermove', event => {
-      if (event.pointerId !== this.pointer || this.stroke.length >= 1000) return;
-      this.stroke.push(this.getPoint(event));
-      this.draw();
+      if (event.pointerId === this.pointer && this.stroke.length < 1000) this.stroke.push(this.getPoint(event));
     });
     screen.addEventListener('pointerup', event => {
       if (event.pointerId !== this.pointer) return;
-      this.pointer = null;
       const letter = letterFor(this.stroke);
-      this.stroke = [];
-      if (letter) this.tune(letter);
-      this.draw();
-    });
-    screen.addEventListener('pointercancel', () => {
       this.pointer = null;
       this.stroke = [];
-      this.draw();
+      if (letter) this.input(letter);
     });
+    screen.addEventListener('lostpointercapture', () => { this.pointer = null; this.stroke = []; });
     screen.addEventListener('keydown', event => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
-      if (!/^[a-z]$/i.test(event.key)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || (event.key.length !== 1 && event.key !== 'Enter')) return;
       event.preventDefault();
-      this.tune(event.key.toLowerCase());
+      event.stopPropagation();
+      if (!event.repeat) this.input(event.key.toLowerCase());
     });
   }
 
-  open(): void {
-    if (!this.dialog.open) this.dialog.showModal();
-    this.screen.focus();
-    this.draw();
+  toggle(): void {
+    this.pointer = null;
+    this.stroke = [];
+    this.letters = '';
+    this.screen.hidden = !this.screen.hidden;
+    if (!this.screen.hidden) this.screen.focus({ preventScroll: true });
   }
 
-  setUnlockTime(seconds: number): void {
-    const unlocked = seconds > 0;
-    const changed = unlocked !== this.solved;
-    this.solved = unlocked;
-    if (unlocked) {
-      this.pending = false;
-      const message = `Joana disponível por ${seconds} s. Comece a partida antes que o tempo acabe.`;
-      if (this.status.textContent !== message) this.status.textContent = message;
-    } else if (changed) {
-      this.letters = '';
-      this.status.textContent = 'O tempo acabou. Você pode sintonizar a TV novamente.';
-    }
-    if (changed) this.draw();
-  }
-
-  retry(): void {
-    if (this.pending) void this.check();
-  }
-
-  private tune(letter: string): void {
-    if (this.solved || this.checking) return;
+  private input(letter: string): void {
     this.letters = (this.letters + letter).slice(-3);
-    if (this.letters === 'sci') {
-      this.pending = true;
-      void this.check();
-    }
-    this.draw();
-  }
-
-  private async check(): Promise<void> {
-    if (this.checking) return;
-    this.checking = true;
-    try {
-      await this.unlock();
-    } finally {
-      this.checking = false;
-      this.draw();
-    }
+    if (this.letters === 'sci') this.unlock();
   }
 
   private getPoint(event: PointerEvent): Point {
@@ -138,35 +106,5 @@ export class Television {
       x: (event.clientX - rect.left) * this.screen.width / rect.width,
       y: (event.clientY - rect.top) * this.screen.height / rect.height,
     };
-  }
-
-  private draw(): void {
-    const ctx = this.context;
-    const { width, height } = this.screen;
-    const tint = ctx.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, width * .58);
-    tint.addColorStop(0, this.solved ? '#70242e' : '#295344');
-    tint.addColorStop(1, '#0b1c19');
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#0003';
-    for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1);
-    ctx.strokeStyle = '#b9ceb34d';
-    ctx.strokeRect(17, 17, width - 34, height - 34);
-    ctx.fillStyle = this.solved ? '#ffe6d3' : '#a7c4ab';
-    ctx.textAlign = 'center';
-    ctx.font = '22px monospace';
-    ctx.fillText(this.solved ? 'JOANA DESBLOQUEADA' : 'SEM SINAL', width / 2, height / 2 - 8);
-    if (this.letters && !this.solved) {
-      ctx.font = '18px monospace';
-      ctx.fillText(this.letters.toUpperCase().split('').join('  '), width / 2, height - 37);
-    }
-    if (this.stroke.length > 1) {
-      ctx.strokeStyle = '#e5e7bc';
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      this.stroke.forEach(p => ctx.lineTo(p.x, p.y));
-      ctx.stroke();
-    }
   }
 }

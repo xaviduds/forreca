@@ -1,0 +1,46 @@
+FORRECA — CHARACTERS AND ROOM
+
+The ten human characters use modified adult avatars from Microsoft Rocketbox.
+Copyright (c) 2020 Microsoft. MIT License. See LICENSE-Rocketbox.txt.
+https://github.com/microsoft/Microsoft-Rocketbox
+
+Gaúcho — Male_Adult_14
+Cangaceiro — Male_Adult_12
+Cria do RJ — Male_Adult_17
+Viking warrior — Male_Adult_11, with adapted facial hair from Male_Adult_15
+Mage — Female_Adult_15
+Paladin — Male_Adult_12
+Joana — Female_Adult_04, with an aged face and knitted Internacional cardigan
+Ranger — Female_Adult_04
+Bard — Male_Adult_03
+Duelist — Female_Adult_07
+
+Forreca adds fitted clothing and accessories, smooths the mesh silhouettes,
+prepares the texture and normal maps, and animates the seated characters.
+
+Skeleton necromancer
+BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+https://creativecommons.org/licenses/by-sa/2.1/jp/
+Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0
+https://github.com/Z-Anatomy/Models-of-human-anatomy
+Forreca selects and simplifies the bones and teeth, rigs the skeleton,
+and adds the hood and vestments. The adapted necromancer.glb is licensed
+under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Room
+Fireplace by Greg Zaal / Poly Haven, CC0 1.0.
+https://polyhaven.com/a/fireplace
+https://creativecommons.org/publicdomain/zero/1.0/
+Forreca adapts the photographic panorama and HDR lighting for the table.
+The table, chairs, and character costumes use original geometry and
+materials prepared for Forreca with an ImageGen texture atlas.
+
+Wall lettering
+Germania One by John Vargas Beltrán. Copyright 2011.
+SIL Open Font License 1.1, distributed in ../room/GermaniaOne-OFL.txt.
+https://github.com/google/fonts/tree/main/ofl/germaniaone
+Old Standard TT Bold. Copyright 2011 The Old Standard Project Authors.
+SIL Open Font License 1.1, distributed in ../room/OldStandard-OFL.txt.
+https://github.com/google/fonts/tree/main/ofl/oldstandardtt

@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { blockedInTrick, cardKey, defaultPace, type Card, type Game, type PlayedCard, type TrickResult } from './types';
+import { CARD } from './fixtures';
+import { RoomWalls } from './walls';
 import { cardArtCanvas } from './deck-art';
-import { buildCardGrip, buildPlayer, buildRoom, SEATED_EYE, setRoomTv, TABLE, woodFinish, type PlayerActor, type PlayerReaction } from './room';
+import { buildPlayer, buildRoom, SEATED_EYE, surfaceMap, TABLE, woodFinish, type PlayerActor, type PlayerReaction } from './room';
 
-type SeatPosition = { x: number; y: number } | null;
+type ReleasedCard = { from: THREE.Vector3; tilt: number; roll?: number };
+
 
 type Motion = {
   object: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3;
   fromRotation: number; toRotation: number; start: number; duration: number; arc: number;
-  fromWorld?: boolean; startTilt?: number; endTilt?: number;
+  fromWorld?: boolean; startTilt?: number; endTilt?: number; startRoll?: number;
   playerId?: string;
 };
 type Collection = {
@@ -31,9 +34,10 @@ type RoundReaction = {
 
 const gatherCenter = new THREE.Vector3(.16, TABLE.surface + .025, -.04);
 const stockCorner = new THREE.Vector3(-TABLE.width / 2 + .111, TABLE.surface + .001, -TABLE.depth / 2 + .111);
-const cardThickness = .00055;
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3;
 const trickKey = (trick: TrickResult) => trick.cards.map(play => cardKey(play.card)).join(',');
+
+const bidGestureMs = 3200;
 
 export class CardTable {
   private scene = new THREE.Scene();
@@ -46,7 +50,7 @@ export class CardTable {
   private dealStarted: number | null = null;
   private publicPreviews = new Map<THREE.Mesh, THREE.Mesh>();
   private heldCards = new THREE.Group();
-  private grip = new THREE.Group();
+  private faceDown: THREE.Mesh | null = null;
   private tableCards = new Map<string, THREE.Mesh>();
   private collections: Collection[] = [];
   private wonPiles = new THREE.Group();
@@ -61,12 +65,10 @@ export class CardTable {
   private shuffleStarted = 0;
   private lastFrame = 0;
   private lastShadowUpdate = 0;
-  private tv: THREE.Mesh;
   private appearanceKey = '';
   private dirty = true;
-  private tvUnlocked = false;
-  private yaw = 0;
-  private pitch = .26;
+  private invalidate = () => { this.dirty = true; };
+  readonly walls: RoomWalls;
   private spectator = false;
   private pointerDrag: { id: number; x: number; y: number; startX: number; startY: number; moving: boolean; card: Card | null } | null = null;
   private motions: Motion[] = [];
@@ -79,9 +81,10 @@ export class CardTable {
   private contactMaterial: THREE.MeshBasicMaterial | null = null;
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
-  private cardGeometry = new THREE.BoxGeometry(.063, cardThickness, .088);
+  private cardGeometry = new THREE.BoxGeometry(CARD.width, CARD.thickness, CARD.length);
   private pendingCard: string | null = null;
   private lastGame: Game | null = null;
+  private bidGestures = new Map<string, { count: number; started: number }>();
   private userId: string | null = null;
   private shuffleUntil = 0;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,15 +92,11 @@ export class CardTable {
   private height = 1;
   private seatPoints: THREE.Vector3[] = [];
   private seatIds: string[] = [];
-  private onSeats: (positions: SeatPosition[]) => void;
-  private onCard: (card: Card) => void;
 
-  constructor(private container: HTMLElement, onSeats: (positions: SeatPosition[]) => void, onCard: (card: Card) => void, private onTv: () => void,
+  constructor(private container: HTMLElement, private onCard: (card: Card) => void,
     private onReorder: (card: Card, target: Card) => void,
     private onInspect?: (card: Card) => void,
   ) {
-    this.onSeats = onSeats;
-    this.onCard = onCard;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0, 0);
@@ -106,26 +105,30 @@ export class CardTable {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.03;
     this.container.appendChild(this.renderer.domElement);
+    this.walls = new RoomWalls(container, this.camera, this.invalidate);
     this.scene.background = new THREE.Color(0x5e6558);
-    this.tv = buildRoom(this.scene);
+    buildRoom(this.scene, this.invalidate);
     this.positionCamera();
     this.makeTable();
-    this.scene.add(new THREE.HemisphereLight(0xe5ebf2, 0x96816a, 1.48));
-    const light = new THREE.DirectionalLight(0xffe4c2, 2.10);
+    this.scene.add(new THREE.HemisphereLight(0xfff1df, 0x73604d, 1.02));
+    const light = new THREE.DirectionalLight(0xffe6c5, 1.55);
     light.position.set(-2.1, 3.1, 1.05);
     light.target.position.set(0, .55, -.4);
     light.castShadow = true;
-    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.mapSize.set(2048, 2048);
     Object.assign(light.shadow.camera, { left: -2.55, right: 2.55, top: 2.40, bottom: -2.40, near: .5, far: 8 });
-    light.shadow.normalBias = .012;
+    light.shadow.normalBias = .002;
     light.shadow.bias = -.00015;
     this.scene.add(light, light.target);
-    const fill = new THREE.DirectionalLight(0xffdbb5, .48);
+    const fill = new THREE.DirectionalLight(0xcbdaf1, .64);
     fill.position.set(2.3, 1.8, -2.25);
     this.scene.add(fill);
-    this.camera.add(this.grip, this.heldCards);
+    // Cards stay in front of the seated body while the player looks around.
+    this.heldCards.position.set(0, SEATED_EYE, .91);
+    this.heldCards.rotation.x = 0;
+    this.scene.add(this.heldCards);
     this.scene.add(this.camera, this.deck, this.figures, this.wonPiles);
     this.deckLayers = new THREE.InstancedMesh(this.cardGeometry, this.cardMaterials(null), 52);
     this.deckLayers.count = 0;
@@ -136,10 +139,10 @@ export class CardTable {
     this.setSeatPoints(7);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(this.container);
-    this.renderer.domElement.addEventListener('pointerdown', this.startLook);
-    this.renderer.domElement.addEventListener('pointermove', this.moveLook);
-    this.renderer.domElement.addEventListener('pointerup', this.endLook);
-    this.renderer.domElement.addEventListener('pointercancel', () => { this.pointerDrag = null; });
+    this.container.addEventListener('pointerdown', this.startLook, true);
+    this.container.addEventListener('pointermove', this.moveLook);
+    this.container.addEventListener('pointerup', this.endLook);
+    this.container.addEventListener('pointercancel', () => { this.pointerDrag = null; });
     this.resize();
     this.renderer.setAnimationLoop(this.frame);
     document.addEventListener('visibilitychange', () => this.renderer.setAnimationLoop(document.hidden ? null : this.frame));
@@ -147,7 +150,7 @@ export class CardTable {
 
   private makeTable(): void {
     const { width, depth, surface } = TABLE;
-    const wood = woodFinish(0x704b36);
+    const wood = woodFinish(this.invalidate);
     const base = new THREE.Mesh(new RoundedBoxGeometry(width, .066, depth, 4, .024), wood);
     base.position.y = surface - .038;
     base.receiveShadow = base.castShadow = true;
@@ -160,10 +163,16 @@ export class CardTable {
         this.scene.add(leg);
       }
     }
-    const cloth = this.feltTexture();
+    for (const side of [-1, 1]) {
+      const apron = new THREE.Mesh(new RoundedBoxGeometry(width - .18, .095, .028, 3, .005), wood);
+      apron.position.set(0, surface - .106, side * (depth / 2 - .088));
+      apron.castShadow = apron.receiveShadow = true;
+      this.scene.add(apron);
+    }
+    const cloth = surfaceMap('felt', 8, 4, this.invalidate);
     const felt = new THREE.Mesh(
       new RoundedBoxGeometry(width - .134, .012, depth - .13, 4, .005),
-      new THREE.MeshStandardMaterial({ color: 0x34613f, roughness: .98, map: cloth, bumpMap: cloth, bumpScale: .00045 }),
+      new THREE.MeshStandardMaterial({ color: 0xd1dfc3, roughness: .96, map: cloth, bumpMap: cloth, bumpScale: .00045 }),
     );
     felt.position.y = surface - .006;
     felt.receiveShadow = true;
@@ -173,23 +182,6 @@ export class CardTable {
       new THREE.Vector3(px, surface + .0003, pz));
     this.scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),
       new THREE.LineBasicMaterial({ color: 0xd1af74, transparent: true, opacity: .32 })));
-  }
-
-  private feltTexture(): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#8a9a7e';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 19000; i++) {
-      ctx.fillStyle = i % 2 ? '#b4bfa326' : '#3b584c20';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 1, 1);
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(7, 4);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
   }
 
   private faceTexture(card: Card | null): THREE.CanvasTexture {
@@ -288,19 +280,6 @@ export class CardTable {
       7: [[0, .91], [.71, .93], [1.48, 0], [.52, -.93], [-.52, -.93], [-1.48, 0], [-.71, .93]],
     };
     this.seatPoints = (layouts[count] ?? layouts[7]).map(([x, z]) => new THREE.Vector3(x, 0, z));
-    this.updateSeatProjection();
-  }
-
-  private updateSeatProjection(): void {
-    const points = this.seatPoints.map((p, i) => {
-      if (this.userId && this.seatIds[i] === this.userId) return null;
-      const label = p.clone().setY(this.seatIds[i] ? 1.39 : .94);
-      if (label.clone().applyMatrix4(this.camera.matrixWorldInverse).z >= -this.camera.near) return null;
-      const projected = label.project(this.camera);
-      if (Math.abs(projected.x) > 1.03 || Math.abs(projected.y) > 1.06) return null;
-      return { x: (projected.x + 1) * this.width / 2, y: (1 - projected.y) * this.height / 2 };
-    });
-    this.onSeats(points);
   }
 
   private animationMs(ms: number): number {
@@ -309,27 +288,27 @@ export class CardTable {
   }
 
   private sceneTime(game: Game, timestamp: number, now: number): number {
-    return now + timestamp - (game.server_now_ms ?? Date.now());
-  }
-
-  setTvUnlocked(unlocked: boolean): void {
-    if (this.tvUnlocked === unlocked) return;
-    this.tvUnlocked = unlocked;
-    setRoomTv(this.tv, unlocked);
-    this.dirty = true;
+    return now + timestamp - game.clock_ms;
   }
 
   update(game: Game, userId: string | null, reordered = false): void {
-    // Bid updates do not change the dealt cards; let the deal animation finish.
-    if (!reordered && game.phase === 'bidding' && this.lastGame?.phase === 'bidding'
-        && game.round === this.lastGame.round && game.match_seed === this.lastGame.match_seed && userId === this.userId) {
-      this.lastGame = game;
-      return;
-    }
     const previous = this.lastGame;
-    this.lastGame = game;
     const now = performance.now();
     const newStage = !previous || game.round !== previous.round || game.match_seed !== previous.match_seed || userId !== this.userId;
+    if (newStage || (game.phase !== 'bidding' && game.phase !== 'playing')) this.bidGestures.clear();
+    // The last bid and the start of play arrive together in the same snapshot.
+    if (game.phase === 'bidding' || (!newStage && previous.phase === 'bidding' && game.phase === 'playing')) {
+      for (const player of game.players) {
+        if (player.id === userId || player.bid === null) continue;
+        const earlier = !newStage && previous.players.find(p => p.id === player.id);
+        if (earlier && earlier.bid === player.bid) continue;
+        this.bidGestures.set(player.id, { count: player.bid, started: now });
+        this.dirty = true;
+      }
+    }
+    this.lastGame = game;
+    // Keep the existing card meshes and let the deal animation finish between bids.
+    if (!reordered && !newStage && game.phase === 'bidding' && previous.phase === 'bidding') return;
     const freshDeal = game.phase === 'bidding' && (newStage || previous.phase === 'lobby');
     if (newStage) {
       const advancing = previous && game.round === previous.round + 1
@@ -339,10 +318,10 @@ export class CardTable {
     }
     this.userId = userId;
     const ownHandKeys = new Set(game.own_hand.map(cardKey));
-    const released = new Map<string, THREE.Vector3>();
+    const released = new Map<string, ReleasedCard>();
     for (const mesh of this.heldCards.children) {
       const key = cardKey(mesh.userData.ownCard as Card);
-      if (!newStage && mesh.visible && !ownHandKeys.has(key)) released.set(key, mesh.getWorldPosition(new THREE.Vector3()));
+      if (!newStage && mesh.visible && !ownHandKeys.has(key)) released.set(key, { from: mesh.getWorldPosition(new THREE.Vector3()), tilt: 1.28 });
     }
     // Hands can change while the last trick is still traveling to the winner.
     this.motions = this.motions.filter(motion => !motion.fromWorld);
@@ -356,16 +335,14 @@ export class CardTable {
     this.spectator = ownIndex < 0 && ordered.length > 0;
     this.positionCamera();
     this.setSeatPoints(count);
-    const appearanceKey = JSON.stringify([game.match_seed, userId, ordered.map(p => [p.id, p.bot_level])]);
+    const appearanceKey = JSON.stringify([game.match_seed, userId, ordered.map(p => [p.id, p.character])]);
     if (appearanceKey !== this.appearanceKey) {
       this.actors.forEach(actor => actor.dispose?.());
       this.figures.clear();
       this.actors.clear();
-      this.grip.clear();
       ordered.forEach((player, i) => {
         const own = player.id === userId;
-        if (own) this.grip.add(buildCardGrip(player.id, game.match_seed ?? 0));
-        const actor = buildPlayer(player.id, game.match_seed ?? 0, this.seatPoints[i], player.bot_level === 'joana', own, game.players.findIndex(p => p.id === player.id));
+        const actor = buildPlayer(player.id, game.match_seed ?? 0, this.seatPoints[i], own ? null : player.character ?? null, this.invalidate);
         this.actors.set(player.id, actor);
         this.figures.add(actor.figure);
         actor.ready?.then(() => { this.dirty = true; });
@@ -397,11 +374,11 @@ export class CardTable {
       hand.forEach((card, j) => {
         const mesh = this.makeCard(card);
         const fanIndex = j - (hand.length - 1) / 2;
-        const angle = fanIndex * .155;
+        const angle = fanIndex * .205;
         const target = isOwn ? this.heldPosition(j, hand.length) :
-          new THREE.Vector3(Math.sin(angle) * .117, (Math.cos(angle) - 1) * .117, fanIndex * .0015);
+          new THREE.Vector3(Math.sin(angle) * .031, (Math.cos(angle) - 1) * .031, fanIndex * CARD.fanSpacing);
         const rotation = 0;
-        const tilt = isOwn ? Math.PI / 2 : 1.39;
+        const tilt = Math.PI / 2;
         if (!isOwn) {
           mesh.rotation.order = 'ZYX';
           mesh.rotation.z = -angle;
@@ -425,7 +402,7 @@ export class CardTable {
         const start = deal ? this.sceneTime(game, deal.started_at_ms, now) + deal.shuffle_ms + sequence * deal.step_ms : 0;
         if (deal && animateDeal && now < start + deal.throw_ms) {
           const from = this.deckOrigin.clone();
-          from.y += (51 - sequence) * cardThickness;
+          from.y += (51 - sequence) * CARD.thickness;
           mesh.position.copy(parent.worldToLocal(from.clone()));
           mesh.visible = false;
           this.motions.push({
@@ -436,14 +413,40 @@ export class CardTable {
         }
       });
     });
+    if (this.faceDown && (!game.face_down || newStage)) {
+      if (!newStage && previous?.face_down) {
+        released.set(cardKey(previous.face_down), { from: this.faceDown.position.clone(), tilt: this.faceDown.rotation.x, roll: Math.PI });
+      }
+      this.scene.remove(this.faceDown);
+      this.faceDown = null;
+    }
+    if (game.face_down && !this.faceDown) {
+      const seat = this.seatPoints[this.seatIds.indexOf(userId!)];
+      const { position, angle } = this.playPosition(seat, game.current_trick.length);
+      const mesh = this.makeCard(game.face_down);
+      mesh.rotation.z = Math.PI;
+      mesh.position.copy(position);
+      mesh.rotation.y = angle;
+      this.scene.add(mesh);
+      this.faceDown = mesh;
+      const origin = released.get(cardKey(game.face_down));
+      const duration = this.reducedMotion ? 0 : this.animationMs(350);
+      if (origin && duration) {
+        mesh.position.copy(origin.from);
+        mesh.rotation.x = origin.tilt;
+        this.motions.push({ object: mesh, from: origin.from, to: position, fromRotation: 0, toRotation: angle,
+          start: now, duration, arc: .06, startTilt: origin.tilt, endTilt: 0 });
+      }
+    }
     const lastCard = game.last_trick?.cards.at(-1);
     const previousLastCard = previous?.last_trick?.cards.at(-1);
     const scheduled = game.last_trick?.collect_at_ms && (game.last_trick.sweep_ms ?? 0) > 0;
-    const stillCollecting = scheduled && (game.last_trick!.collect_at_ms! + game.last_trick!.sweep_ms!) > (game.server_now_ms ?? Date.now());
-    if (game.last_trick && lastCard && (!newStage || stillCollecting) && !this.reducedMotion && this.animationMs(900) > 0
+    const stillCollecting = scheduled && (game.last_trick!.collect_at_ms! + game.last_trick!.sweep_ms!) > game.clock_ms;
+    if (game.last_trick && lastCard && (!newStage || stillCollecting) && this.animationMs(900) > 0
         && (!previousLastCard || cardKey(lastCard.card) !== cardKey(previousLastCard.card))) {
       this.collectTrick(game.last_trick, game.round, now, released);
     }
+    if (game.last_trick) this.bidGestures.clear();
     this.showTableCards(game.current_trick, now, !newStage && !this.reducedMotion, released);
     this.updateWonPiles();
     this.syncRoundReaction(game, previous, now);
@@ -461,19 +464,17 @@ export class CardTable {
     const result = game.history.at(-1);
     if (!result || result.round !== game.round || this.seenResults.has(result.round)) return;
     this.seenResults.add(result.round);
-    // An initial/reconnected snapshot is history, not another celebration. If the
-    // connection returns during a result, use its server clock, never replay it.
+    // Animate each stage result once.
     const observedStage = previous && previous.match_seed === game.match_seed && previous.round === result.round
       && previous.players.length > 0 && !previous.history.some(item => item.round === result.round);
     if (!observedStage || (game.phase !== 'round_complete' && game.phase !== 'finished')) return;
 
-    const serverNow = game.server_now_ms ?? Date.now();
     const lastTrick = game.last_trick;
     const collectedAt = lastTrick?.collect_at_ms
       ? lastTrick.collect_at_ms + (lastTrick.sweep_ms ?? 0)
-      : serverNow;
+      : game.clock_ms;
     const start = this.sceneTime(game, collectedAt, now);
-    const availableEnd = this.sceneTime(game, game.ready_at_ms ?? collectedAt, now);
+    const availableEnd = this.sceneTime(game, game.ready_at_ms, now);
     const duration = Math.max(0, Math.min(availableEnd - start, this.animationMs(1800)));
     const staticPose = this.reducedMotion || !this.animationMs(120) || duration === 0;
     if (!staticPose && now >= start + duration) return;
@@ -529,7 +530,14 @@ export class CardTable {
     this.motions = this.motions.filter(motion => motion.object.parent === this.scene);
   }
 
-  private showTableCards(trick: PlayedCard[], now: number, animate: boolean, released: Map<string, THREE.Vector3>): void {
+  private playPosition(seat: THREE.Vector3, index: number) {
+    return {
+      position: new THREE.Vector3(seat.x * .28, TABLE.surface + .0015 + index * .00065, seat.z * .245 - .027),
+      angle: -seat.x * .16,
+    };
+  }
+
+  private showTableCards(trick: PlayedCard[], now: number, animate: boolean, released: Map<string, ReleasedCard>): void {
     const keys = new Set(trick.map(play => cardKey(play.card)));
     for (const [key, mesh] of this.tableCards) {
       if (keys.has(key)) continue;
@@ -539,12 +547,13 @@ export class CardTable {
     trick.forEach((play, i) => {
       const key = cardKey(play.card);
       if (this.tableCards.has(key)) return;
+      this.bidGestures.delete(play.player_id);
       const mesh = this.makeCard(play.card);
       mesh.userData.publicCard = play.card;
       const seat = this.seatPoints[this.seatIds.indexOf(play.player_id)] ?? new THREE.Vector3();
-      const to = new THREE.Vector3(seat.x * .28, TABLE.surface + .0015 + i * .00065, seat.z * .245 - .027);
+      const { position: to, angle } = this.playPosition(seat, i);
       mesh.position.copy(to);
-      mesh.rotation.y = -seat.x * .16;
+      mesh.rotation.y = angle;
       this.scene.add(mesh);
       this.tableCards.set(key, mesh);
       const duration = this.animationMs(420);
@@ -560,11 +569,13 @@ export class CardTable {
       this.publicPreviews.set(mesh, preview);
       if (animate && duration > 0) {
         const held = released.get(key);
-        const from = held ?? this.actors.get(play.player_id)!.handFan.getWorldPosition(new THREE.Vector3());
+        const from = held?.from ?? this.actors.get(play.player_id)!.handFan.getWorldPosition(new THREE.Vector3());
         mesh.position.copy(from);
+        mesh.rotation.x = held?.tilt ?? 1.28;
+        mesh.rotation.z = held?.roll ?? 0;
         this.motions.push({
           object: mesh, from, to, fromRotation: 0, toRotation: mesh.rotation.y, start: now, duration, arc: .06,
-          startTilt: 1.28, endTilt: 0, playerId: play.player_id,
+          startTilt: mesh.rotation.x, endTilt: 0, startRoll: held?.roll, playerId: play.player_id,
         });
       }
     });
@@ -610,8 +621,8 @@ export class CardTable {
     return { origin, cards };
   }
 
-  private collectTrick(trick: NonNullable<Game['last_trick']>, round: number, now: number, released: Map<string, THREE.Vector3>): void {
-    this.showTableCards(trick.cards, now, true, released);
+  private collectTrick(trick: NonNullable<Game['last_trick']>, round: number, now: number, released: Map<string, ReleasedCard>): void {
+    this.showTableCards(trick.cards, now, !this.reducedMotion, released);
     const slot = (this.lastGame?.won_tricks ?? []).filter(won => won.winner_id === trick.winner_id).length;
     const layout = this.pileLayout(trick, Math.max(0, slot - 1));
     const cards = layout.cards.map(({ card, offset, angle }) => {
@@ -627,7 +638,7 @@ export class CardTable {
       key: trickKey(trick),
       round,
       gatherAt: trick.collect_at_ms && this.lastGame ? Math.max(landingTime, this.sceneTime(this.lastGame, trick.collect_at_ms, now)) : landingTime + this.animationMs(650),
-      duration: trick.sweep_ms || this.animationMs(900),
+      duration: this.reducedMotion ? 0 : trick.sweep_ms || this.animationMs(900),
       destination: layout.origin,
       cards,
     });
@@ -638,6 +649,10 @@ export class CardTable {
     this.collections = this.collections.filter(collection => {
       if (now < collection.gatherAt) return true;
       const time = now - collection.gatherAt;
+      if (time >= collection.duration) {
+        for (const { mesh } of collection.cards) this.scene.remove(mesh);
+        return false;
+      }
       const gatherDuration = collection.duration * .37;
       const gather = easeOut(Math.min(1, time / gatherDuration));
       const slide = THREE.MathUtils.smoothstep(time, gatherDuration, collection.duration);
@@ -651,9 +666,7 @@ export class CardTable {
         const turn = card.angle - card.fromAngle;
         card.mesh.rotation.set(0, card.fromAngle + Math.atan2(Math.sin(turn), Math.cos(turn)) * gather, 0);
       }
-      if (time < collection.duration) return true;
-      for (const { mesh } of collection.cards) this.scene.remove(mesh);
-      return false;
+      return true;
     });
     if (this.collections.length !== count) this.updateWonPiles();
   }
@@ -685,62 +698,58 @@ export class CardTable {
     }
   }
 
-  resetLook(): void {
-    this.yaw = 0;
-    this.pitch = .26;
-    this.positionCamera();
-    this.updateSeatProjection();
-  }
-
   private positionCamera(): void {
     this.camera.position.set(0, this.spectator ? 1.42 : SEATED_EYE, this.spectator ? 1.40 : .91);
-    const direction = new THREE.Vector3(
-      Math.sin(this.yaw) * Math.cos(this.pitch),
-      -Math.sin(this.pitch),
-      -Math.cos(this.yaw) * Math.cos(this.pitch),
-    );
-    this.camera.lookAt(this.camera.position.clone().add(direction));
-    this.camera.updateMatrixWorld(true);
-    this.dirty = true;
+    this.walls.positionCamera();
   }
 
   private startLook = (event: PointerEvent): void => {
     if (event.button !== 0 || this.pointerDrag) return;
+    if (event.target instanceof Element && event.target.closest('[data-wall]')) {
+      // Keyboard activation remains native. For pointer input, only the
+      // transparent opening in the rendered scene exposes a wall control.
+      const gl = this.renderer.getContext();
+      const rect = this.container.getBoundingClientRect();
+      const x = Math.floor((event.clientX - rect.left) * gl.drawingBufferWidth / rect.width);
+      const y = gl.drawingBufferHeight - 1 - Math.floor((event.clientY - rect.top) * gl.drawingBufferHeight / rect.height);
+      const pixel = new Uint8Array(4);
+      this.renderer.render(this.scene, this.camera);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      if (pixel[3] < 128) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
     this.pointerDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moving: false, card: this.pick(event)?.userData.ownCard ?? null };
-    this.renderer.domElement.setPointerCapture(event.pointerId);
+    this.container.setPointerCapture(event.pointerId);
   };
 
   private moveLook = (event: PointerEvent): void => {
     const drag = this.pointerDrag;
     if (!drag || drag.id !== event.pointerId) {
-      this.renderer.domElement.style.cursor = this.pick(event) ? 'pointer' : 'grab';
+      this.container.style.cursor = this.pick(event) ? 'pointer' : 'grab';
       return;
     }
     if (!drag.moving && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
     drag.moving = true;
-    this.renderer.domElement.style.cursor = 'grabbing';
+    this.container.style.cursor = 'grabbing';
     if (drag.card) return;
-    this.yaw = THREE.MathUtils.clamp(this.yaw + (event.clientX - drag.x) * .005, -1.80, 1.80);
-    this.pitch = THREE.MathUtils.clamp(this.pitch + (event.clientY - drag.y) * .004, -.53, .73);
+    this.walls.pan(event.clientX - drag.x, event.clientY - drag.y);
     drag.x = event.clientX;
     drag.y = event.clientY;
-    this.positionCamera();
-    this.updateSeatProjection();
   };
 
   private endLook = (event: PointerEvent): void => {
     const drag = this.pointerDrag;
     if (!drag || drag.id !== event.pointerId) return;
     this.pointerDrag = null;
-    this.renderer.domElement.style.cursor = 'grab';
+    this.container.style.cursor = 'grab';
     const picked = this.pick(event);
     if (drag.moving) {
       const target = picked?.userData.ownCard as Card | undefined;
       if (drag.card && target && cardKey(drag.card) !== cardKey(target)) this.onReorder(drag.card, target);
       return;
     }
-    if (picked === this.tv) this.onTv();
-    else if (picked?.userData.ownCard) this.onCard(picked.userData.ownCard as Card);
+    if (picked?.userData.ownCard) this.onCard(picked.userData.ownCard as Card);
     else if (picked?.userData.publicCard) this.onInspect?.(picked.userData.publicCard as Card);
   };
 
@@ -748,12 +757,12 @@ export class CardTable {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this.camera.updateWorldMatrix(true, true);
-    this.tv.updateWorldMatrix(true, false);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const publicCards = [...this.publicPreviews.values(), ...this.publicPreviews.keys(), ...this.wonPiles.children.flatMap(p => p.children)];
-    const candidates = [this.tv, ...this.heldCards.children, ...publicCards].filter(card => card.visible && card.parent);
+    const candidates = [...this.heldCards.children, ...publicCards];
+    if (this.faceDown) candidates.push(this.faceDown);
     for (const card of candidates) card.updateWorldMatrix(true, false);
-    return this.raycaster.intersectObjects(candidates, false)[0]?.object;
+    return this.raycaster.intersectObjects(candidates.filter(card => card.visible && card.parent), false)[0]?.object;
   }
 
   setPendingCard(key: string | null): void {
@@ -763,7 +772,6 @@ export class CardTable {
   }
 
   private updateHeldCards(): void {
-    this.grip.visible = this.heldCards.children.some(mesh => mesh.visible);
     const count = this.heldCards.children.length;
     const flying = new Set(this.motions.filter(motion => motion.object.parent === this.heldCards).map(motion => motion.object));
     this.heldCards.children.forEach((mesh, index) => {
@@ -778,22 +786,6 @@ export class CardTable {
         : mesh.position.y + delta * (1 - Math.exp(-64 / duration));
       if (mesh.position.y !== target) this.dirty = true;
     });
-    if (this.grip.visible) {
-      const first = this.heldPosition(0, count);
-      const last = this.heldPosition(count - 1, count);
-      const middle = this.heldPosition((count - 1) / 2, count);
-      this.grip.position.set(0, middle.y - .057, middle.z + .007);
-      const hands = this.grip.children[0];
-      if (hands) {
-        const spread = count === 1 ? .019 : THREE.MathUtils.clamp((last.x - first.x) * .36, .025, .088);
-        hands.children.forEach((hand, i) => {
-          const side = i === 0 ? -1 : 1;
-          hand.visible = count > 1 || i === 0;
-          hand.position.set(side * spread, (Math.cos(this.heldAngle(i ? count - 1 : 0, count) * .70) - 1) * .25, 0);
-          hand.rotation.z = side * .16;
-        });
-      }
-    }
   }
 
   private posePlayers(now: number, animate: boolean): void {
@@ -826,7 +818,7 @@ export class CardTable {
       for (let index = 0; index < layers; index++) {
         const side = index % 2 ? 1 : -1;
         const stagger = Math.sin(progress * Math.PI * 12 - index * .09);
-        this.deckTransform.position.set(side * width, index * cardThickness + envelope * stagger * .006, envelope * side * .009);
+        this.deckTransform.position.set(side * width, index * CARD.thickness + envelope * stagger * .006, envelope * side * .009);
         this.deckTransform.rotation.set(-side * .23 * envelope, -.16 + side * .27 * envelope + Math.sin(index) * .012, side * .19 * envelope);
         this.deckTransform.updateMatrix();
         this.deckLayers.setMatrixAt(index, this.deckTransform.matrix);
@@ -842,12 +834,20 @@ export class CardTable {
 
     for (const [id, actor] of this.actors) {
       const motion = animate ? this.motions.find(item => item.playerId === id && item.start <= now) : undefined;
+      const gesture = this.bidGestures.get(id);
+      const elapsed = gesture ? now - gesture.started : 0;
+      if (elapsed >= bidGestureMs) this.bidGestures.delete(id);
+      const bid = gesture && elapsed < bidGestureMs ? {
+        count: gesture.count,
+        lift: animate ? THREE.MathUtils.smoothstep(Math.min(elapsed, bidGestureMs - elapsed), 0, 220) : 1,
+      } : undefined;
       actor.pose(
         animate ? now * (this.lastGame?.pace?.speed_percent ?? defaultPace.speed_percent) / 100 : 0,
         this.lastGame?.turn_player_id === id,
         id === this.shuffler ? packets : undefined,
         motion?.object.position,
         this.playerReaction(id, now),
+        bid,
       );
     }
   }
@@ -855,7 +855,7 @@ export class CardTable {
   private frame = (): void => {
     const now = performance.now();
     const animate = !this.reducedMotion && this.animationMs(120) > 0;
-    if (!this.dirty && !this.motions.length && !this.collections.length && !this.shuffleUntil && !(animate && this.actors.size)) return;
+    if (!this.dirty && !this.motions.length && !this.collections.length && !this.shuffleUntil && !this.bidGestures.size && !(animate && this.actors.size)) return;
     const movingCards = Boolean(this.motions.length || this.collections.length || this.shuffleUntil);
     if (!this.dirty && now - this.lastFrame < (movingCards ? 32 : 50)) return;
     if (this.dirty || now - this.lastShadowUpdate > (movingCards ? 110 : 320)) {
@@ -872,7 +872,8 @@ export class CardTable {
       const ease = easeOut(t);
       const from = m.fromWorld ? m.object.parent.worldToLocal(m.from.clone()) : m.from;
       m.object.position.lerpVectors(from, m.to, ease);
-      m.object.position.y += Math.sin(t * Math.PI) * m.arc;
+      m.object.position.y += Math.sin((m.startRoll ? ease : t) * Math.PI) * m.arc;
+      if (m.startRoll !== undefined) m.object.rotation.z = m.startRoll * (1 - ease);
       m.object.rotation.y = m.fromRotation + (m.toRotation - m.fromRotation) * ease;
       if (m.startTilt !== undefined && m.endTilt !== undefined) {
         m.object.rotation.x = THREE.MathUtils.lerp(m.startTilt, m.endTilt, ease);
@@ -890,10 +891,8 @@ export class CardTable {
     this.width = Math.max(this.container.clientWidth, 1);
     this.height = Math.max(this.container.clientHeight, 1);
     this.renderer.setSize(this.width, this.height);
-    this.camera.aspect = this.width / this.height;
-    const roomFov = 2 * Math.atan(Math.tan(Math.PI / 6) / this.camera.aspect);
-    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(roomFov), 55, 79);
-    this.camera.updateProjectionMatrix();
+    this.walls.resize(this.width, this.height);
+    this.heldCards.position.x = this.camera.aspect < .8 ? .042 : 0;
     this.heldCards.children.forEach((mesh, i, cards) => {
       const target = this.heldPosition(i, cards.length);
       mesh.rotation.z = this.heldAngle(i, cards.length);
@@ -901,7 +900,6 @@ export class CardTable {
       if (motion) motion.to.copy(target);
       else mesh.position.copy(target);
     });
-    this.updateSeatProjection();
     this.dirty = true;
   }
 
@@ -909,6 +907,7 @@ export class CardTable {
     this.actors.forEach(actor => actor.dispose?.());
     this.renderer.setAnimationLoop(null);
     this.observer.disconnect();
+    this.walls.dispose();
     this.renderer.dispose();
     this.cardGeometry.dispose();
     this.deckLayers.dispose();

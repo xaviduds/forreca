@@ -4,122 +4,139 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#102b26" />
-    <meta name="description" content="Sua turma, uma mesa. Jogue Forreca com até sete pessoas, cartas em 3D e placar ao vivo." />
-    <title>Forreca — Sua turma, uma mesa</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet" />
+    <meta name="description" content="Jogue Forreca contra até seis bots em uma mesa 3D." />
+    <title>Forreca</title>
   </head>
   <body>
     <div id="app">
-      <main class="room-view" aria-label="Sala de Forreca">
+      <main class="room-view" aria-label="Sala de Forreca" data-en-label="Forreca room">
         <div class="table-stage" id="table-stage">
-          <div id="canvas-wrap" class="canvas-wrap" role="img" aria-label="Sala e mesa de Forreca em 3D"></div>
-          <div id="seats" class="seats"></div>
-          <div id="table-message" class="webgl-fallback hidden"><strong>O modo 3D está indisponível</strong><p>Use as cartas e os controles na tela.</p></div>
+          <div id="canvas-wrap" class="canvas-wrap" role="img" aria-label="Sala e mesa de Forreca em 3D" data-en-label="3D Forreca room and table"></div>
+          <div id="face-down-fallback" class="face-down-fallback hidden" role="img"><img id="flat-card-face" alt=""><img id="face-down-art" alt=""></div>
         </div>
 
-        <section class="room-status" aria-label="Estado da partida">
+        <section class="room-status" aria-label="Estado da partida" data-en-label="Game status">
+          <button type="button" id="wall-tv-title" hidden data-en="Table broadcast">Transmissão da mesa</button>
+          <div class="wall-tv-footer"><button type="button" id="tune-tv" data-en="Tune TV">Sintonizar TV</button></div>
           <div class="round-badge" id="round-badge"></div>
           <div class="turn-strip"><span class="turn-indicator" id="turn-indicator"></span><span id="turn-message" aria-live="polite"></span></div>
           <span class="rule-hint" id="rule-hint"></span>
-          <div id="action-area" class="action-area"></div>
-          <button class="outline-button hidden" id="setup-button" type="button">Definir jogadores</button>
-          <div id="joana-lobby" class="joana-window hidden">
-            <span id="joana-lobby-time"></span>
-            <button class="text-button hidden" id="reopen-tv" type="button">Reativar na TV</button>
+          <div id="wall-bids"></div>
+          <div id="action-area" class="action-area hidden">
+            <form class="bid-entry" id="bid-form">
+              <input id="bid-entry" inputmode="numeric" maxlength="1" autocomplete="off">
+              <button type="submit" id="bid-submit" aria-label="Confirmar aposta" data-en-label="Confirm bid" disabled>↵</button>
+              <span id="bid-hint"></span>
+            </form>
           </div>
+          <button class="outline-button hidden" id="setup-button" type="button" data-en="Set up game">Configurar partida</button>
         </section>
 
         <details class="room-panel room-score">
-          <summary>Placar <span class="counter" id="player-count">0 / 7</span></summary>
+          <summary><span id="score-title" data-en="Scoreboard">Placar</span> <span class="counter" id="player-count">0 / 7</span></summary>
           <div class="panel-body">
-            <div id="leaderboard" class="leaderboard"></div>
-            <button class="text-button" id="history-button" type="button">Histórico de ciclos</button>
+            <p id="score-empty" data-en="Start a game to see the scoreboard.">Comece uma partida para ver o placar.</p>
+            <table id="leaderboard" aria-labelledby="score-title" hidden>
+              <colgroup><col></colgroup>
+              <colgroup><col class="score-tricks" span="2"></colgroup>
+              <colgroup><col class="score-total"></colgroup>
+              <thead>
+                <tr>
+                  <th rowspan="2" scope="col" data-en="Player">Jogador</th>
+                  <th colspan="2" scope="colgroup" id="score-stage"></th>
+                  <th rowspan="2" scope="col" data-en="Total points">Pontos totais</th>
+                </tr>
+                <tr><th scope="col" data-en="Won">Ganhas</th><th scope="col" class="score-bid" data-en="Bid">Apostadas</th></tr>
+              </thead>
+              <tbody id="score-rows"></tbody>
+            </table>
+            <button class="text-button" id="history-button" type="button" data-en="Stage history">Histórico de ciclos</button>
           </div>
         </details>
 
         <details class="room-panel room-counter">
-          <summary>Contador de cartas</summary>
-          <section class="panel-body card-counter" aria-label="Contador de cartas">
-            <div class="counter-mode" role="group" aria-label="Modo do contador"><button id="counter-auto" aria-pressed="true">Automático</button><button id="counter-manual" aria-pressed="false">Manual</button></div>
+          <summary data-en="Card counter">Contador de cartas</summary>
+          <section class="panel-body card-counter" aria-label="Contador de cartas" data-en-label="Card counter">
+            <div class="counter-mode" role="group" aria-label="Modo do contador" data-en-label="Counter mode"><button id="counter-auto" aria-pressed="true" data-en="Automatic">Automático</button><button id="counter-manual" aria-pressed="false">Manual</button></div>
             <p id="counter-copy" class="counter-copy"></p>
             <div id="card-counter-stacks" class="counter-stacks"></div>
-            <div class="counter-legend"><span><i></i> Carta conhecida</span><span id="counter-probability-note"></span></div>
+            <div class="counter-legend"><span><i></i><span data-en="Known card">Carta conhecida</span></span><span id="counter-probability-note"></span></div>
           </section>
         </details>
 
-        <section class="room-hand" aria-label="Suas cartas">
+        <section class="room-hand" aria-label="Suas cartas" data-en-label="Your cards">
           <div class="hand-heading"><span id="hand-count"></span><span class="hand-hint" id="hand-hint"></span><button class="text-button hidden" id="reorder-hand" type="button" aria-pressed="false">Reordenar</button></div>
           <div class="hand-reorder-controls hidden" id="reorder-controls">
-            <span>Selecione uma carta e use as setas.</span>
-            <button type="button" id="move-left" aria-label="Mover carta à esquerda">←</button>
-            <button type="button" id="move-right" aria-label="Mover carta à direita">→</button>
+            <span data-en="Select a card and use the arrows.">Selecione uma carta e use as setas.</span>
+            <button type="button" id="move-left" aria-label="Mover carta à esquerda" data-en-label="Move card left">←</button>
+            <button type="button" id="move-right" aria-label="Mover carta à direita" data-en-label="Move card right">→</button>
           </div>
           <div class="hand" id="hand"></div>
         </section>
 
         <details class="room-panel room-options">
-          <summary>Mesa</summary>
+          <summary data-en="Game controls">Controles da partida</summary>
           <div class="panel-body">
-            <div id="account"></div>
-            <button id="reset-look" class="text-button" type="button">Centralizar visão</button>
-            <button id="inspect-public" class="text-button hidden" type="button">Ver cartas da rodada</button>
-            <button id="open-tv" class="text-button" type="button">Abrir TV</button>
-            <button class="text-button" id="rules-button" type="button">Como jogar</button>
-            <button class="text-button hidden" id="pace-button" type="button">Ritmo da mesa</button>
-            <button class="text-button danger hidden" id="reset-button" type="button">Nova partida</button>
-            <div class="connection" id="connection"></div>
+            <p class="wall-navigation" data-en="Drag to look around. Scroll to zoom. M · Controls / T · TV / P · Score / C · Counter. Esc · Table.">Arraste para olhar. Use a rolagem para aproximar. M · Controles / T · TV / P · Placar / C · Contador. Esc · Mesa.</p>
+            <button id="reset-look" class="text-button" type="button" data-en="Recenter view">Centralizar visão</button>
+            <button id="inspect-public" class="text-button hidden" type="button" data-en="View played cards">Ver cartas da rodada</button>
+            <button id="open-tv" class="text-button" type="button" data-en="Open TV">Abrir TV</button>
+            <button class="text-button" id="rules-button" type="button" data-en="How to play">Como jogar</button>
+            <a class="text-button" href="./cast/CREDITS.txt" target="_blank" rel="noopener" data-en="Art credits">Créditos de arte</a>
+            <button class="text-button" id="pace-button" type="button" data-en="Table pace">Ritmo da mesa</button>
+            <button class="text-button danger hidden" id="reset-button" type="button" data-en="New game">Nova partida</button>
           </div>
         </details>
       </main>
+      <template id="wall-return-template"><button type="button" class="wall-return">↩ <span class="back-pt">Mesa</span><span lang="en">Table</span></button></template>
       <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-      <dialog id="auth-dialog" class="modal auth-modal">
-        <button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">BEM-VINDO À MESA</span><h2 id="auth-title">Tem lugar para você.</h2><p class="modal-copy" id="auth-copy">Entre na sua conta para encontrar a turma.</p>
-        <form id="auth-form"><label>Nome de usuário<input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]{3,32}" title="Use de 3 a 32 letras sem acentos, números, _ ou -." required placeholder="Seu nome na mesa" /></label><label>Senha<input id="password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="Pelo menos 12 caracteres" /></label><p class="form-error" id="auth-error" role="alert"></p><button class="primary-button full" id="auth-submit">Entrar na mesa <span>→</span></button></form><p class="switch-auth" id="auth-switch-label">Primeira vez por aqui? <button class="text-button" id="auth-switch">Criar uma conta</button></p><p class="auth-note">O administrador escolhe quem participa desta partida.</p>
-      </dialog>
-      <dialog id="card-inspection" class="card-inspection" aria-label="Carta jogada ampliada">
+      <dialog id="card-inspection" class="card-inspection" aria-label="Carta jogada ampliada" data-en-label="Played card close-up">
         <canvas id="inspection-image" aria-hidden="true"></canvas>
-        <button class="inspection-close" data-close type="button" aria-label="Fechar carta ampliada">×</button>
+        <button class="inspection-close" data-close type="button" aria-label="Fechar carta ampliada" data-en-label="Close card close-up">×</button>
         <div class="inspection-caption">
-          <button id="inspect-prev" type="button" aria-label="Carta anterior">←</button>
+          <button id="inspect-prev" type="button" aria-label="Carta anterior" data-en-label="Previous card">←</button>
           <span id="inspection-name" aria-live="polite"></span>
-          <button id="inspect-next" type="button" aria-label="Próxima carta">→</button>
+          <button id="inspect-next" type="button" aria-label="Próxima carta" data-en-label="Next card">→</button>
         </div>
       </dialog>
-      <dialog id="setup-dialog" class="modal"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">SÓ PARA O ADMINISTRADOR</span><h2>Quem vem jogar?</h2><p class="modal-copy">Escolha de 2 a 7 contas. A ordem de seleção define os lugares em sentido anti-horário. O lugar 1 embaralha primeiro.</p><form id="setup-form"><div id="user-choices" class="user-choices"></div><p class="form-error" id="setup-error" role="alert"></p><button class="primary-button full" id="setup-submit">Preparar a mesa <span>→</span></button></form><div class="bot-setup"><span class="eyebrow">OU TREINE O SEU PALPITE</span><h3>Uma partida com a casa.</h3><p>Simule com jogadores automáticos. Cada bot joga pela mesma regra da mesa.</p><label for="bot-difficulty">Nível dos bots</label>
-        <select id="bot-difficulty"><option value="nutella">Nutella</option><option value="raiz">Raiz</option><option value="cuiudo" selected>Cuiudo</option><option value="bagual">Bagual</option><option value="gaucho">Gaúcho</option><option value="random">Aleatório</option></select>
-        <p id="difficulty-description" class="difficulty-description"></p>
-        <label class="user-choice hidden" id="joana-choice"><input id="use-joana" type="checkbox"><span>Incluir Joana</span><small id="joana-setup-time"></small></label>
-        <label for="bot-count">Adversários automáticos</label><div class="bot-controls"><select id="bot-count"><option value="1">1 bot</option><option value="2">2 bots</option><option value="3" selected>3 bots</option><option value="4">4 bots</option><option value="5">5 bots</option><option value="6">6 bots</option></select><button type="button" class="outline-button" id="setup-bots">Simular com bots <span>→</span></button></div></div></dialog>
-      <dialog id="pace-dialog" class="modal" aria-labelledby="pace-title">
-        <button class="dialog-close" data-close aria-label="Fechar">×</button>
-        <h2 id="pace-title">Ritmo da mesa</h2>
-        <form id="pace-form">
-          <label>Velocidade geral (%) <input id="pace-speed" type="number" min="0" max="300" required></label>
-          <p class="pace-copy">Use de 50% a 300%, ou 0 para jogar sem espera.</p>
-          <div class="pace-grid">
-            <label>Espera antes de recolher (s) <input id="pace-collect" type="number" min="0" max="10" step=".001" required></label>
-            <label>Pausa entre rodadas (s) <input id="pace-next-trick" type="number" min="0" max="10" step=".001" required></label>
-            <label>Pausa antes do próximo ciclo (s) <input id="pace-next-stage" type="number" min="0" max="20" step=".001" required></label>
-            <label>Espera mínima da jogada automática (s) <input id="pace-bot-min" type="number" min="0" max="10" step=".001" required></label>
-            <label>Espera máxima da jogada automática (s) <input id="pace-bot-max" type="number" min="0" max="10" step=".001" required></label>
-          </div>
-          <p id="pace-error" class="form-error" role="alert"></p>
-          <button id="pace-save" class="primary-button full" type="submit">Salvar ritmo</button>
+      <dialog id="setup-dialog" class="modal" aria-labelledby="setup-title">
+        <button class="dialog-close" data-close aria-label="Fechar" data-en-label="Close">×</button>
+        <h2 id="setup-title">Forreca</h2>
+        <form id="setup-form" class="game-setup">
+          <label for="language"><span data-en="Language">Idioma</span></label>
+          <select id="language"><option value="pt-BR" lang="pt-BR">Português (Brasil)</option><option value="en" lang="en">English</option></select>
+          <label for="bot-count"><span data-en="Opponents">Adversários</span></label>
+          <select id="bot-count"><option value="1">1 bot</option><option value="2">2 bots</option><option value="3" selected>3 bots</option><option value="4">4 bots</option><option value="5">5 bots</option><option value="6">6 bots</option></select>
+          <label for="bot-difficulty"><span data-en="Bot difficulty">Nível dos bots</span></label>
+          <select id="bot-difficulty"><option value="nutella">Nutella</option><option value="raiz">Raiz</option><option value="cuiudo" selected>Cuiudo</option><option value="bagual">Bagual</option><option value="gaucho">Gaúcho</option><option value="random" data-en="Random">Aleatório</option></select>
+          <p id="difficulty-description" class="modal-copy"></p>
+          <label class="user-choice hidden" id="joana-choice"><input id="use-joana" type="checkbox"><span data-en="Include Joana">Incluir Joana</span></label>
+          <button type="submit" class="primary-button full" id="setup-bots"><span data-en="Start game">Começar partida</span></button>
+          <button type="button" class="text-button" id="setup-tv"><span data-en="Open TV">Abrir TV</span></button>
+          <p class="wall-navigation" data-en="Drag to look around. Scroll to zoom. Click a board title to read it.">Arraste para olhar. Use a rolagem para aproximar. Toque no título de um painel para ler.</p>
         </form>
       </dialog>
-      <dialog id="tv-dialog" class="modal tv-modal" aria-labelledby="tv-title">
-        <button class="dialog-close" data-close aria-label="Fechar TV">×</button>
-        <h2 id="tv-title">TV da sala</h2>
-        <p>Desenhe uma letra por vez na tela ou digite com a tela selecionada.</p>
-        <canvas id="tv-screen" width="512" height="320" tabindex="0" aria-label="Tela da TV. Desenhe uma letra por vez ou digite."></canvas>
-        <p id="tv-status" role="status"></p>
-        <button id="tv-setup" class="primary-button hidden" type="button">Configurar bots</button>
+      <dialog id="pace-dialog" class="modal" aria-labelledby="pace-title">
+        <button class="dialog-close" data-close aria-label="Fechar" data-en-label="Close">×</button>
+        <h2 id="pace-title" data-en="Table pace">Ritmo da mesa</h2>
+        <form id="pace-form">
+          <label><span data-en="Overall speed (%)">Velocidade geral (%)</span><input id="pace-speed" type="number" min="0" max="300" required></label>
+          <p class="pace-copy" data-en="Use 50% to 300%, or 0 for instant play.">Use de 50% a 300%, ou 0 para jogar sem espera.</p>
+          <div class="pace-grid">
+            <label><span data-en="Wait before collecting (s)">Espera antes de recolher (s)</span><input id="pace-collect" type="number" min="0" max="10" step=".001" required></label>
+            <label><span data-en="Pause between tricks (s)">Pausa entre rodadas (s)</span><input id="pace-next-trick" type="number" min="0" max="10" step=".001" required></label>
+            <label><span data-en="Pause before the next stage (s)">Pausa antes do próximo ciclo (s)</span><input id="pace-next-stage" type="number" min="0" max="20" step=".001" required></label>
+            <label><span data-en="Minimum bot delay (s)">Espera mínima da jogada automática (s)</span><input id="pace-bot-min" type="number" min="0" max="10" step=".001" required></label>
+            <label><span data-en="Maximum bot delay (s)">Espera máxima da jogada automática (s)</span><input id="pace-bot-max" type="number" min="0" max="10" step=".001" required></label>
+          </div>
+          <p id="pace-error" class="form-error" role="alert"></p>
+          <button id="pace-save" class="primary-button full" type="submit" data-en="Save pace">Salvar ritmo</button>
+        </form>
       </dialog>
-      <dialog id="rules-dialog" class="modal rules-modal"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">UM BOM PALPITE MUDA O JOGO</span><h2>Vamos de Forreca?</h2><div class="rules-list"><div><span>01</span><div><h3>Receba suas cartas.</h3><p>A pessoa 1 embaralha e distribui, começando pela pessoa 2 à sua direita. São 13 ciclos, de 1 a 7 cartas por pessoa e de volta a 1.</p></div></div><div><span>02</span><div><h3>Faça sua aposta.</h3><p>Quem está à direita de quem distribuiu faz a primeira aposta e joga a primeira carta. As apostas e as jogadas seguem em sentido anti-horário. Aposte quantas rodadas você vai ganhar neste ciclo.</p></div></div><div><span>03</span><div><h3>Siga o naipe. Atenção ao ouro.</h3><p>Cada pessoa joga uma carta por rodada. Siga o naipe da primeira carta se puder. O maior ouro vence. Sem ouro, vence a maior carta do naipe inicial, de 2 até o ás, acima do rei. Quem ganha recolhe aquele montinho e abre a próxima rodada do ciclo.</p></div></div><div><span>04</span><div><h3>Acerte em cheio.</h3><p>Ao terminar as cartas do ciclo, conte as rodadas ganhas. Acertar a aposta vale 10 + aposta. Errar custa o valor apostado, inclusive zero. Para o próximo ciclo, o baralho passa uma cadeira à direita e a distribuição recomeça.</p></div></div></div><div class="rules-footnote">O contador automático usa só a sua mão e as cartas públicas. Clique em uma carta para marcar manualmente. Toque em uma carta que flutua sobre a mesa para ver seu valor e naipe de perto. Você também pode usar Mesa → Ver cartas da rodada.</div></dialog>
-      <dialog id="history-dialog" class="modal history-modal"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">HISTÓRICO DE CICLOS</span><h2>Resultado de cada ciclo</h2><div id="round-history"></div></dialog>
-      <dialog id="reset-dialog" class="modal"><button class="dialog-close" data-close aria-label="Fechar">×</button><span class="eyebrow">UMA NOVA HISTÓRIA</span><h2>Começar de novo?</h2><p class="modal-copy">A partida e o placar atuais serão reiniciados. Todas as pessoas verão a mudança.</p><div class="dialog-actions"><button class="outline-button" data-close>Continuar jogando</button><button class="primary-button" id="confirm-reset">Nova partida</button></div></dialog>
+      <canvas id="tv-screen" width="512" height="320" hidden tabindex="0" aria-label="Barras de cor" data-en-label="Color bars"></canvas>
+      <dialog id="rules-dialog" class="modal rules-modal"><button class="dialog-close" data-close aria-label="Fechar" data-en-label="Close">×</button><h2 data-en="How to play Forreca">Vamos de Forreca?</h2><div class="rules-list"><div><span>01</span><div><h3 data-en="Get your cards">Receba suas cartas.</h3><p data-en="Seat 1 shuffles and deals to the player on their right first. Over 13 stages, the hand size goes from 1 to 7 and back to 1.">A pessoa 1 embaralha e distribui, começando pela pessoa 2 à sua direita. São 13 ciclos, de 1 a 7 cartas por pessoa e de volta a 1.</p></div></div><div><span>02</span><div><h3 data-en="Place your bid">Faça sua aposta.</h3><p data-en="The player to the right of the dealer bids and plays first. Bidding and playing go counterclockwise. Bid how many tricks you expect to win in this stage. You can confirm early and your bid will be placed on your turn.">Quem está à direita de quem distribuiu faz a primeira aposta e joga a primeira carta. As apostas e as jogadas seguem em sentido anti-horário. Aposte quantas rodadas você vai ganhar neste ciclo. Se confirmar antes da sua vez, a aposta entra automaticamente quando ela chegar.</p></div></div><div><span>03</span><div><h3 data-en="Follow suit">Siga o naipe. Atenção ao ouro.</h3><p data-en="Each player plays one card per trick. Follow the opening suit if you can. The highest diamond wins. If no diamond is played, the highest card of the opening suit wins. Ace ranks above king. The winner takes the trick and leads the next one.">Cada pessoa joga uma carta por rodada. Siga o naipe da primeira carta se puder. O maior ouro vence. Sem ouro, vence a maior carta do naipe inicial, de 2 até o ás, acima do rei. Quem ganha recolhe aquele montinho e abre a próxima rodada do ciclo.</p></div></div><div><span>04</span><div><h3 data-en="Match your bid">Acerte em cheio.</h3><p data-en="At the end of a stage, an exact bid scores 10 plus the bid. A missed bid costs the amount bid. The deal passes one seat to the right for the next stage.">Ao terminar as cartas do ciclo, conte as rodadas ganhas. Acertar a aposta vale 10 + aposta. Errar custa o valor apostado, inclusive zero. Para o próximo ciclo, o baralho passa uma cadeira à direita e a distribuição recomeça.</p></div></div></div><div class="rules-footnote" data-en="Select a card and confirm with the same button or Enter. On your turn it lands face up. If you prepare it early, it waits face down and turns over automatically on your turn.">Selecione uma carta e confirme com o mesmo botão ou Enter. Na sua vez, ela vai para a mesa aberta. Se você a preparar antes, ela espera fechada e vira sozinha quando chegar sua vez.</div></dialog>
+      <dialog id="history-dialog" class="modal history-modal"><button class="dialog-close" data-close aria-label="Fechar" data-en-label="Close">×</button><h2 data-en="Results by stage">Resultado de cada ciclo</h2><div id="round-history"></div></dialog>
+      <dialog id="reset-dialog" class="modal"><button class="dialog-close" data-close aria-label="Fechar" data-en-label="Close">×</button><h2 data-en="Start over?">Começar de novo?</h2><p class="modal-copy" data-en="The current game and scores will be reset.">A partida e o placar atuais serão reiniciados.</p><div class="dialog-actions"><button class="outline-button" data-close data-en="Keep playing">Continuar jogando</button><button class="primary-button" id="confirm-reset" data-en="New game">Nova partida</button></div></dialog>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
