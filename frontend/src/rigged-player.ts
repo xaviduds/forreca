@@ -1,17 +1,21 @@
 /// <reference types="vite/client" />
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTFLoader, GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { CARD, TABLE } from './fixtures';
 import type { PlayerActor, PlayerReaction } from './room';
 
 import type { CharacterClass } from './cast';
 
-const loader = new GLTFLoader();
+let loader: Promise<GLTFLoader> | undefined;
 const sources = new Map<CharacterClass, Promise<GLTF>>();
 
 function source(kind: CharacterClass): Promise<GLTF> {
-  if (!sources.has(kind)) sources.set(kind, loader.loadAsync(`${import.meta.env.BASE_URL}cast/${kind}.glb`));
+  loader ??= Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js'),
+  ]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
+  if (!sources.has(kind)) sources.set(kind, loader.then(assetLoader => assetLoader.loadAsync(`${import.meta.env.BASE_URL}cast/${kind}.glb`)));
   return sources.get(kind)!;
 }
 

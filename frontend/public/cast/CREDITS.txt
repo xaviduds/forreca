@@ -44,3 +44,9 @@ https://github.com/google/fonts/tree/main/ofl/germaniaone
 Old Standard TT Bold. Copyright 2011 The Old Standard Project Authors.
 SIL Open Font License 1.1, distributed in ../room/OldStandard-OFL.txt.
 https://github.com/google/fonts/tree/main/ofl/oldstandardtt
+
+Table audio
+Card handling samples from Casino Audio by Kenney (CC0).
+https://kenney.nl/assets/casino-audio
+Portuguese and English voice clips generated locally with Kokoro-82M.
+https://huggingface.co/hexgrad/Kokoro-82M

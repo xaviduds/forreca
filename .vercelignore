@@ -1,5 +1,9 @@
 backend/
-frontend/node_modules/
-frontend/dist/
-frontend/preview/
+frontend/
+xtask/
+target/
+.cargo/
+Cargo.toml
+Cargo.lock
 Forreca.xlsx
+run.sh

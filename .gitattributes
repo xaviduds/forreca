@@ -1,0 +1,3 @@
+public/** linguist-generated=true
+# The generated WebGL bundle embeds upstream GLSL strings verbatim.
+public/assets/three-renderer-*.js -whitespace

@@ -10,12 +10,15 @@ import { blockedInTrick, cardKey, emptyGame, isRed, rankLabel, suitSymbol, type 
 import { humanId, LocalGame, type Difficulty } from './game';
 import { cardName, setLanguage, suitName, tr, type Language } from './language';
 import { Television } from './tv';
+import { TableSound } from './sound';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const escape = (value: unknown): string => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const dialog = (id: string): HTMLDialogElement => $<HTMLDialogElement>(id);
 let game = emptyGame();
 const local = new LocalGame(applyGame);
+const sound = new TableSound();
+document.addEventListener('visibilitychange', () => { if (document.hidden) sound.stop(); });
 let table: CardTable | null = null;
 let room: RoomWalls;
 let selectedBid: number | null = null;
@@ -470,6 +473,7 @@ function render(): void {
 }
 
 function applyGame(next: Game): void {
+  sound.update(game, next);
   if (next.round !== game.round || next.match_seed !== game.match_seed) {
     if (dialog('card-inspection').open) dialog('card-inspection').close();
     selectPlay(null);
@@ -526,6 +530,7 @@ $<HTMLFormElement>('setup-form').onsubmit = event => {
   const unlocked = performance.now() < joanaDeadline;
   dialog('setup-dialog').close();
   room.resetLook();
+  sound.start(language.value as Language);
   local.start(tr('Você', 'You'), Number($<HTMLSelectElement>('bot-count').value), botDifficulty.value as Difficulty,
     $<HTMLInputElement>('use-joana').checked, unlocked);
 };

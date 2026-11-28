@@ -14,16 +14,15 @@ Open the URL shown by Vite.
 
 ## Deploy
 
-In Vercel, import the Git repository, keep **Root Directory** at the repository root (`.`), and select **Deploy**. The checked-in configuration installs the locked dependencies, builds the frontend, and publishes `frontend/dist`. The game needs no environment variables. [Project configuration](./vercel.json) · [Vercel build settings](https://vercel.com/docs/builds/configure-a-build)
+The committed `public/` directory is the complete, playable site. In Vercel, import this repository with **Root Directory** set to `.`. The project configuration selects the **Other** preset, skips dependency installation and the build command, and serves `public/`. You can also upload the contents of that folder to any static host. [Project configuration](./vercel.json) · [Vercel static deployment](https://vercel.com/docs/builds/configure-a-build#skip-build-step)
 
-For another static host, build from the repository root with the commands below. Set `frontend/dist` as the publish directory.
+After changing the game, regenerate the release locally from the repository root with Rust/Cargo and Node.js 22.12 or newer installed.
 
 ```sh
-npm --prefix frontend ci --include=dev
-npm --prefix frontend run build
+cargo xtask dev
 ```
 
-Keep the generated directory structure when uploading. The bundle includes the character models, room textures and fonts. Game state and bot decisions live in the browser.
+The task installs the locked frontend dependencies, checks TypeScript, minifies the game, compresses the character models, and replaces `public/` after a successful build. Commit the regenerated folder with the source changes. To preview this exact release locally, run `python3 -m http.server --directory public`.
 
 ## Play
 
